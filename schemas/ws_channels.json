@@ -1,0 +1,6 @@
+{
+  "channels": [
+    "wss://api.example.dev/device/123/ws"
+  ]
+}
+

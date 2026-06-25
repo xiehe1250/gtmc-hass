@@ -1,0 +1,24 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# HASS custom component cached files
+custom_components/har_device/__pycache__/
+custom_components/har_device/*/__pycache__/
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+
+# Pytest / Coverage
+.pytest_cache/
+
+# Large captures and logs
+*.har
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.txt

@@ -1,0 +1,58 @@
+{
+  "hosts": {
+    "https://api.example.dev": {
+      "count": 3
+    }
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "url": "https://api.example.dev/device/123/status",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "cookies": [],
+      "has_body": false,
+      "mime_response": "application/json",
+      "status": 200,
+      "examples": [
+        {
+          "query": [],
+          "request_body": null,
+          "response_body": "{\n  \"temperature\": 22.6,\n  \"humidity\": 45,\n  \"power\": true\n}",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.example.dev/device/123/command",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer REDACTED"
+        }
+      ],
+      "cookies": [],
+      "has_body": true,
+      "mime_response": "application/json",
+      "status": 200,
+      "examples": [
+        {
+          "query": [],
+          "request_body": "{\n  \"power\": false\n}",
+          "response_body": "{\n  \"result\": \"ok\"\n}",
+          "status": 200
+        }
+      ]
+    }
+  ]
+}
+

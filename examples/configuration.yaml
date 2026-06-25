@@ -1,0 +1,4 @@
+# 示例配置仅用于说明，实际使用通过 UI 的 Config Flow 完成。
+# homeassistant:
+#   customize: {}
+

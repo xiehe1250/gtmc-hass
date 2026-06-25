@@ -1,0 +1,32 @@
+{
+  "title": "GTMC Car (丰云行)",
+  "config": {
+    "step": {
+      "user": {
+        "title": "连接到丰云行",
+        "description": "请输入您手机 App (丰云行) 对应的账号信息与授权 Token",
+        "data": {
+          "phone": "手机号",
+          "vin": "车架号 (VIN)",
+          "user_id": "用户 ID (User ID)",
+          "token": "授权令牌 (Authorization Token)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "重新授权丰云行",
+        "description": "您的授权令牌 (Token) 已失效或过期，请输入新的 Token。",
+        "data": {
+          "token": "新的授权令牌"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Token 验证失败，请确认参数是否正确"
+    },
+    "abort": {
+      "reauth_successful": "重新授权成功"
+    }
+  }
+}
+
+

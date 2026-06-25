@@ -1,0 +1,55 @@
+# GTMC Car (丰云行) Home Assistant Integration
+
+[English](./README.md) | [简体中文](./README_zh.md)
+
+This custom component integrates GAC Toyota **GTMC (丰云行)** vehicles into Home Assistant. It allows you to monitor real-time vehicle diagnostics, fuel/range status, and location, and offers remote controls for locks, flash lights, and the air conditioning (AC) system.
+
+---
+
+## 🌟 Key Features
+
+* 🚗 **Real-time Vehicle Status**:
+  * **Doors & Windows**: Live open/closed tracking of passenger doors and windows (`binary_sensor`).
+  * **Headlights & Taillights**: High-beam and rear light switch monitors (`binary_sensor`).
+* 📊 **Trip & Fuel Statistics**:
+  * **Odometer & Range**: Total mileage (ODO) and remaining cruising distance (`sensor`).
+  * **Remaining Fuel**: Percent percentage of fuel left (`sensor`).
+  * **Average Fuel Consumption**: Average fuel worn per 100km (`sensor`).
+* 📍 **Vehicle GPS Tracking**:
+  * Real-time latitude and longitude coordinates along with update timestamps (available as state attributes of the range sensor).
+* ⚡ **Remote Commands**:
+  * 🔒 **Door Lock**: Lock/Unlock doors remotely (`lock`).
+  * 💡 **Find Car**: Control headlights flashing (`switch`).
+  * ❄️ **Climate Control (AC Switch)**: Turn vehicle air conditioning (AC) ON and OFF (`switch`).
+* 🔐 **Cryptographic Signatures & Security**:
+  * Fully supports GAC Toyota's latest client verification protocols. Automatically signs payloads using AES-128-ECB hashes (`X-Request-Signature`) and SHA-1 timestamps (`signature`) to bypass `500 Internal Server Error` on remote control requests.
+
+---
+
+## 📦 Installation
+
+### Manual Installation
+
+1. Copy the `custom_components/har_device` folder into your Home Assistant's configuration directory under `custom_components/`.
+2. Restart Home Assistant.
+
+---
+
+## ⚙️ Configuration
+
+1. In Home Assistant, go to **Settings -> Devices & Services -> Add Integration**.
+2. Search for **GTMC Car (丰云行)** (or **har_device**) and select it.
+3. Fill in your vehicle credentials:
+   * `phone`: Registered phone number for the 丰云行 app.
+   * `vin`: Vehicle Identification Number (chassis number).
+   * `user_id`: Your 丰云行 user ID.
+   * `token`: The authorization bearer token (`Authorization`) obtained via app intercept/HAR capture.
+
+*Note: Multi-vehicle setup is fully supported. If you own multiple GTMC vehicles, simply repeat the setup process for each VIN.*
+
+---
+
+## 🛡️ Security Disclaimer
+
+* **Credential Safety**: This integration runs entirely on your local Home Assistant instance. All credentials (token, phone number, VIN) are securely saved in Home Assistant's internal database (`config_entries`) and are never sent to external servers.
+* **Disclaimer**: This integration is unofficial and not associated with GAC Toyota. Please use the remote control and unlock functions in safe environments.
