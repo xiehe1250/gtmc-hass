@@ -45,6 +45,10 @@ This custom component integrates GAC Toyota **GTMC (丰云行)** vehicles into H
    * `user_id`: Your 丰云行 user ID.
    * `token`: The authorization bearer token (`Authorization`) obtained via app intercept/HAR capture.
 
+> [!IMPORTANT]
+> **It is highly recommended to use a Family Sharing (sub-account) to log in and obtain the Token for this integration.**
+> If you use the owner's primary account token, logging back into the mobile app will invalidate the token and kick the integration offline. Using a shared family account keeps both the app and Home Assistant online concurrently.
+
 *Note: Multi-vehicle setup is fully supported. If you own multiple GTMC vehicles, simply repeat the setup process for each VIN.*
 
 ---
