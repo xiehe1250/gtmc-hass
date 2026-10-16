@@ -75,7 +75,9 @@ class GtmcAcSwitch(HarEntityBase, SwitchEntity):
     @property
     def is_on(self) -> bool:
         data = self.coordinator.data or {}
-        return data.get("ac_status") == "1"
+        val = data.get("ac_status")
+        # 接口返回的 status 可能是字符串 "1"/"0"，也可能是数字，统一按字符串比较
+        return val is not None and str(val) == "1"
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         try:

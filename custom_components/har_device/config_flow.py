@@ -8,14 +8,22 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
 
 from .const import DOMAIN
-from .client.http_client import HarHttpClient, AuthConfig
+from .client.http_client import HarHttpClient, AuthConfig, RESULT_OK, RESULT_TOKEN_INVALID
 
 _LOGGER = logging.getLogger(__name__)
 
 
-
 class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    def _check(res: Dict[str, Any]) -> Optional[str]:
+        """把一次试探性请求的结果翻译成表单错误键；None 表示通过。"""
+        if res.get("resultCode") == RESULT_OK:
+            return None
+        if res.get("resultCode") == RESULT_TOKEN_INVALID:
+            return "invalid_auth"
+        return "cannot_connect"
 
     async def async_step_user(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
         errors: Dict[str, str] = {}
@@ -30,8 +38,9 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 # Test connectivity and token validation
                 res = await client.get_realtime_condition()
-                if res.get("resultCode") != 200:
-                    errors["base"] = "cannot_connect"
+                err = self._check(res)
+                if err:
+                    errors["base"] = err
                 else:
                     await self.async_set_unique_id(vin)
                     self._abort_if_unique_id_configured()
@@ -49,7 +58,6 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "cannot_connect"
             finally:
                 await client.close()
-
 
         schema = vol.Schema(
             {
@@ -79,8 +87,9 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             client = HarHttpClient(phone=phone, vin=vin, user_id=user_id, auth=auth)
             try:
                 res = await client.get_realtime_condition()
-                if res.get("resultCode") != 200:
-                    errors["base"] = "cannot_connect"
+                err = self._check(res)
+                if err:
+                    errors["base"] = err
                 else:
                     self.hass.config_entries.async_update_entry(
                         self.entry,
@@ -96,5 +105,3 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         schema = vol.Schema({vol.Required("token"): str})
         return self.async_show_form(step_id="reauth_confirm", data_schema=schema, errors=errors)
-
-

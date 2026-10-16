@@ -21,7 +21,8 @@
       }
     },
     "error": {
-      "cannot_connect": "Token 验证失败，请确认参数是否正确"
+      "cannot_connect": "Token 验证失败，请确认参数是否正确",
+      "invalid_auth": "授权令牌已失效或被顶号，请在丰云行 App 重新登录后重新获取 Token"
     },
     "abort": {
       "reauth_successful": "重新授权成功"
