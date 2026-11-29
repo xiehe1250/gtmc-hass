@@ -4,7 +4,31 @@
     "step": {
       "user": {
         "title": "连接到丰云行",
-        "description": "请输入您手机 App (丰云行) 对应的账号信息与授权 Token",
+        "menu_options": {
+          "har_import": "导入抓包文件（推荐，自动填写）",
+          "manual": "手动输入凭据"
+        }
+      },
+      "har_import": {
+        "title": "导入 HAR 抓包",
+        "description": "{howto}\n\n抓包工具推荐：iOS 用 Stream/Thor，Android 用 HttpCanary，电脑用 mitmproxy/Charles。",
+        "data": {
+          "har_text": "HAR 文件内容（粘贴 JSON）"
+        }
+      },
+      "har_confirm": {
+        "title": "确认提取结果",
+        "description": "从 HAR 中匹配到 {matched} 条业务请求。\n\n自动提取遇到的问题：\n{parse_errors}",
+        "data": {
+          "phone": "手机号",
+          "vin": "车架号 (VIN)",
+          "user_id": "用户 ID",
+          "token": "授权令牌"
+        }
+      },
+      "manual": {
+        "title": "手动输入凭据",
+        "description": "请输入手机 App (丰云行) 对应的账号信息与授权 Token",
         "data": {
           "phone": "手机号",
           "vin": "车架号 (VIN)",
@@ -22,12 +46,12 @@
     },
     "error": {
       "cannot_connect": "Token 验证失败，请确认参数是否正确",
-      "invalid_auth": "授权令牌已失效或被顶号，请在丰云行 App 重新登录后重新获取 Token"
+      "invalid_auth": "授权令牌已失效或被顶号，请在丰云行 App 重新登录后重新获取 Token",
+      "har_empty": "HAR 内容为空",
+      "har_parse_failed": "HAR 解析失败，请确认粘贴的是完整 JSON"
     },
     "abort": {
       "reauth_successful": "重新授权成功"
     }
   }
 }
-
-

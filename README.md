@@ -39,9 +39,20 @@ This custom component integrates GAC Toyota **GTMC (丰云行)** vehicles into H
 
 1. In Home Assistant, go to **Settings -> Devices & Services -> Add Integration**.
 2. Search for **GTMC Car (丰云行)** (or **har_device**) and select it.
-3. Fill in your vehicle credentials:
+3. Choose a setup method:
+
+   **Option A: Import a capture file (recommended)**
+
+   1. Install a packet-capture tool on your phone (iOS: Stream / Thor; Android: HttpCanary) or on your computer (mitmproxy / Charles).
+   2. Open the 丰云行 app, go to the **home or vehicle-control page**, and perform a normal action (viewing vehicle status is enough), then stop capturing.
+   3. Export the **HAR** file and copy its full contents.
+   4. In the integration config, choose "Import capture file", paste it and continue. The integration **auto-extracts** `phone` / `vin` / `user_id` / `token`; any missing field is left blank for you to fill in.
+
+   **Option B: Manual entry**
+
+   Fill in the four fields directly:
    * `phone`: Registered phone number for the 丰云行 app.
-   * `vin`: Vehicle Identification Number (chassis number).
+   * `vin`: Vehicle Identification Number (chassis number, 17 chars).
    * `user_id`: Your 丰云行 user ID.
    * `token`: The authorization bearer token (`Authorization`) obtained via app intercept/HAR capture.
 
@@ -50,6 +61,11 @@ This custom component integrates GAC Toyota **GTMC (丰云行)** vehicles into H
 > If you use the owner's primary account token, logging back into the mobile app will invalidate the token and kick the integration offline. Using a shared family account keeps both the app and Home Assistant online concurrently.
 
 *Note: Multi-vehicle setup is fully supported. If you own multiple GTMC vehicles, simply repeat the setup process for each VIN.*
+
+> [!TIP]
+> **Token expired?**
+> When the integration detects an expired or kicked token (`resultCode: 40303`), it automatically opens a **reauthorization** screen. Paste a freshly captured token there — no need to delete and re-add the integration.
+
 
 ---
 
