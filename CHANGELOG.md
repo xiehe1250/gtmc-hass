@@ -1,3 +1,46 @@
+# 0.3.0
+
+本版本基于对 **丰云行 Android 6.36.0** 的完整逆向（ijiami 加固绕过 + 全量抓包 +
+H5 前端源码还原），实现了**验证码自动登录**，并修正了全部车控指令的语义。
+
+## 新功能
+
+- **验证码自动登录（推荐）**
+  配置集成时只需手机号 + 短信验证码，自动换取 Token（30 天有效期）并自动列出
+  账号下绑定的全部车辆供选择。**彻底告别手机抓包导出 HAR。**
+
+  - 发码端点：`POST /api/appgtmc/AppUserRegisterAction/sendCheckCodeMessage.json`
+    （服务器不校验 sign，仅有频控：约 1 次/小时）
+  - 登录端点：`POST /bff/app/userService/appLogin/appUserOneClickLogin`
+  - 车辆列表：`POST /api/vhcApp/urgent/getChangeDealer`（登录后自动拉取 VIN）
+
+- **Token 过期自动续期（reauth）**
+  令牌失效时弹出的重新授权界面同样支持验证码自动续期，也可手动粘贴新 Token。
+
+## 修复
+
+- **闪灯开关指令码错误（严重）**
+  旧版 `openCarCode="LIGHT_FLASH"` 无法工作。H5 源码真实写法为
+  `openCarCode="COMBINATION_FIND_CAR"` + `combinationContent="LIGHT_FLASH"`。
+
+- **车锁状态显示反转（严重）**
+  `lockStatus` 语义为 `0=已锁 / 1=未锁`，旧版判断正好相反。
+  证据：H5 `CONTROL_LOCK` 指令 `status=0` 为"关车门"；真车实测下发
+  `status=0` 上锁指令返回"指令下发成功"，且车辆停放锁定状态返回 `lockStatus=0`。
+
+- **空调控制报文修正**
+  - `status` 统一为字符串 `"1"`/`"0"`（H5 中 `airconditionStatus` 恒为字符串）
+  - `airConditioningType` 透传 `selectAcStatus` 返回的真实值（如 `"819"`），
+    不再硬编码 `"AUTO"`
+
+## 协议说明
+
+- 控制接口（`carControl/combinationControl`、`AC/selectAcStatus` 等）需要完整
+  双签名头（`signature` + `X-Request-Signature`），查询接口仅需 `signature`。
+- 修正了 0.2.0 中"开空调 status 为数字"的错误结论：H5 源码中两种指令的
+  `status` 均为字符串，且 `airConditioningType` 始终附加。
+
+
 # 0.2.0
 
 本版本基于对 **丰云行 iOS 6.34.0** 的抓包与前端 bundle 逆向重新核对了一遍请求层。
