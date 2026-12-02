@@ -32,36 +32,28 @@ class GtmcFlashLightSwitch(HarEntityBase, SwitchEntity):
         self._attr_name = "寻车闪灯"
         self._attr_unique_id = f"gtmc_{vin}_flash_light"
         self._attr_icon = "mdi:car-light-alert"
-        self._is_flashing = False
 
     @property
     def is_on(self) -> bool:
-        # Since light flash is a trigger action, we emulate a toggle switch 
-        # that turns itself off shortly, or we check the API lightFlashStatus.
+        # 闪灯是触发式动作（App 下发后闪约 80 秒），这里以 lightFlashStatus 为准
         data = self.coordinator.data or {}
         val = data.get("lightFlashStatus")
         try:
-            return int(val) > 0 if val is not None else self._is_flashing
-        except ValueError:
-            return self._is_flashing
+            return int(val) > 0
+        except (TypeError, ValueError):
+            return False
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        self._is_flashing = True
-        self.async_write_ha_state()
         try:
-            # Trigger flash lights
-            await self.client.combination_control(open_car_code="LIGHT_FLASH", status=1)
+            # H5: executeCommand("1","COMBINATION_FIND_CAR","LIGHT_FLASH")
+            await self.client.flash_lights()
         finally:
-            self._is_flashing = False
             await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        # Flash action usually stops automatically or we can command status=0 to turn off flash.
-        try:
-            await self.client.combination_control(open_car_code="LIGHT_FLASH", status=0)
-        finally:
-            self._is_flashing = False
-            await self.coordinator.async_request_refresh()
+        # 闪灯为一次性触发指令（80 秒后自动停止），无对应停止指令；
+        # 关闭开关仅同步本地状态。
+        await self.coordinator.async_request_refresh()
 
 
 class GtmcAcSwitch(HarEntityBase, SwitchEntity):
@@ -81,13 +73,18 @@ class GtmcAcSwitch(HarEntityBase, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         try:
-            await self.client.ac_control(status=1, temp=25)
+            # airConditioningType 传 selectAcStatus 返回的真实值（如 "819"），默认 AUTO
+            data = self.coordinator.data or {}
+            ac_type = str(data.get("ac_type") or "AUTO")
+            await self.client.ac_control(status=1, temp=25, ac_type=ac_type)
         finally:
             await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         try:
-            await self.client.ac_control(status=0, temp=25)
+            data = self.coordinator.data or {}
+            ac_type = str(data.get("ac_type") or "AUTO")
+            await self.client.ac_control(status=0, ac_type=ac_type)
         finally:
             await self.coordinator.async_request_refresh()
 

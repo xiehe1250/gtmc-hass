@@ -38,11 +38,15 @@ class GtmcLock(HarEntityBase, LockEntity):
         val = data.get("lockStatus")
         if val is None:
             return None
-        # lockStatus: 1 = Locked, 0 = Unlocked
+        # lockStatus 语义（实证）：
+        #   0 = 已锁 / 1 = 未锁
+        # 证据链：H5 源码 CONTROL_LOCK 指令 status=0 为"关车门"(上锁)；
+        # 实测下发 status=0 上锁指令返回"指令下发成功"，且车辆停放锁定状态
+        # 时 getRealTimeCondition 返回 lockStatus=0。
         try:
-            return int(val) == 1
-        except ValueError:
-            return bool(val)
+            return int(val) == 0
+        except (TypeError, ValueError):
+            return None
 
     async def async_lock(self, **kwargs: Any) -> None:
         """Lock the car doors."""

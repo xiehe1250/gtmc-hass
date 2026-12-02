@@ -241,11 +241,11 @@ class HarHttpClient:
     # 控制接口
     # ------------------------------------------------------------------
     async def combination_control(self, open_car_code: str, status: int) -> Dict[str, Any]:
-        """Control locks (open_car_code='CONTROL_LOCK') or flash lights (open_car_code='LIGHT_FLASH').
+        """Control locks (open_car_code='CONTROL_LOCK') or flash lights (open_car_code='COMBINATION_FIND_CAR').
 
-        status 语义（取自 App H5 filterMenu，已用真实抓包核对）：
-          CONTROL_LOCK : status=0 上锁 / status=1 解锁
-          LIGHT_FLASH  : status=1 闪灯 / status=0 停止
+        status 语义（取自 App H5 filterMenu 源码，已逐条核对）：
+          CONTROL_LOCK         : status=0 上锁(关车门) / status=1 解锁(开车门)
+          COMBINATION_FIND_CAR: status=1 闪灯寻车
         """
         url = f"{self.base_url}/api/vhcApp/newApp/carControl/combinationControl"
         payload = {
@@ -263,40 +263,58 @@ class HarHttpClient:
             self._logger.warning("Command failed for %s: %s", open_car_code, e)
             raise
 
-    async def ac_control(self, status: int, temp: int = 25) -> Dict[str, Any]:
-        """Control Air Conditioning (status=1 to turn ON, status=0 to turn OFF).
+    async def flash_lights(self) -> Dict[str, Any]:
+        """寻车闪灯（触发式动作，App 下发一次即闪 80 秒）。
 
-        两种报文的字段构成与类型由真实抓包确定，**不可对调**：
-          * 开空调：完整字段，status 为**数字** 1
-          * 关空调：精简字段，status 为**字符串** "0"
+        H5 源码: executeCommand("1","COMBINATION_FIND_CAR","LIGHT_FLASH")
+        即 openCarCode=COMBINATION_FIND_CAR, combinationContent=LIGHT_FLASH。
         """
         url = f"{self.base_url}/api/vhcApp/newApp/carControl/combinationControl"
+        payload = {
+            "vin": self.vin,
+            "phone": self.phone,
+            "userId": self.user_id,
+            "carCode": self.car_code,
+            "status": 1,
+            "openCarCode": "COMBINATION_FIND_CAR",
+            "combinationContent": "LIGHT_FLASH",
+        }
+        try:
+            return await self._post(url, payload, timeout_sec=15)
+        except Exception as e:
+            self._logger.warning("Flash lights command failed: %s", e)
+            raise
+
+    async def ac_control(self, status: int, temp: int = 25, ac_type: str = "AUTO") -> Dict[str, Any]:
+        """Control Air Conditioning (status=1 to turn ON, status=0 to turn OFF).
+
+        H5 源码: executeCommand(airconditionStatus, "AC", "") —— status 为**字符串**
+        （airconditionStatus 来自 type 事件参数，恒为字符串 "1"/"0"）。
+        airConditioningType 应传 selectAcStatus 返回的真实值（如 "819"/"AUTO"），
+        H5 在 openCarCode=="AC" 时总是附加该字段。
+        """
+        url = f"{self.base_url}/api/vhcApp/newApp/carControl/combinationControl"
+        payload = {
+            "vin": self.vin,
+            "phone": self.phone,
+            "userId": self.user_id,
+            "carCode": self.car_code,
+            "status": str(status),
+            "openCarCode": "AC",
+            "combinationContent": "",
+            "airConditioningType": ac_type,
+        }
         if status == 1:
-            payload = {
-                "vin": self.vin,
-                "phone": self.phone,
-                "userId": self.user_id,
-                "carCode": self.car_code,
-                "status": 1,
-                "openCarCode": "AC",
-                "airConditioningType": "AUTO",
-                "airConditionTemperature": temp,
-                "frontDefogger": "CLOSE",
-                "rearDefogger": "CLOSE",
-                "seatStatus": 0,
-                "seatList": [],
-            }
-        else:
-            payload = {
-                "vin": self.vin,
-                "phone": self.phone,
-                "userId": self.user_id,
-                "carCode": self.car_code,
-                "status": "0",
-                "openCarCode": "AC",
-                "combinationContent": "",
-                "airConditioningType": "AUTO",
-            }
+            # 开空调的完整字段（H5 在有 AC_RECORD 时附加；无记录时最小字段即可下发）
+            payload.update(
+                {
+                    "airConditionTemperature": temp,
+                    "frontDefogger": "CLOSE",
+                    "rearDefogger": "CLOSE",
+                    "seatStatus": 0,
+                    "seatList": [],
+                }
+            )
         try:
             return await self._post(url, payload, timeout_sec=15)
         except Exception as e:

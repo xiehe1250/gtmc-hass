@@ -77,6 +77,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 merged_data["ac_status"] = ac_data.get("status")
                 merged_data["ac_temp"] = ac_data.get("settingTemperature")
                 merged_data["ac_time_remaining"] = ac_data.get("timeRemaining")
+                # H5 车控需要透传 selectAcStatus 的真实类型（如 "819"/"AUTO"）
+                merged_data["ac_type"] = ac_data.get("airConditioningType")
 
             if not merged_data:
                 # If everything failed, raise exception
