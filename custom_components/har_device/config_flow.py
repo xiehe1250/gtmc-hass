@@ -1,8 +1,9 @@
 """Config flow for GTMC (丰云行) integration.
 
-提供两条配置路径：
-1. HAR 导入（推荐）：手机抓包导出 HAR，粘贴内容后自动提取全部凭据
-2. 手动填写：phone/vin/user_id/token 四项
+提供三条配置路径：
+1. 自动登录（推荐）：输入手机号 → 收短信验证码 → 输入验证码，自动换取 Token 并列出车辆
+2. HAR 导入：手机抓包导出 HAR，粘贴内容后自动提取全部凭据
+3. 手动填写：phone/vin/user_id/token 四项
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from homeassistant.data_entry_flow import FlowResult
 
 from .const import DOMAIN
 from .client.http_client import HarHttpClient, AuthConfig, RESULT_OK, RESULT_TOKEN_INVALID
+from .client.login_client import GtmcLoginClient
 from .har_extract import extract_credentials_from_text
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,6 +42,7 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._har_data: Dict[str, Any] = {}
+        self._login: Dict[str, Any] = {}  # 自动登录中间态
 
     @staticmethod
     def _check(res: Dict[str, Any]) -> Optional[str]:
@@ -54,7 +57,119 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     # 入口：选择配置方式
     # ------------------------------------------------------------------
     async def async_step_user(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
-        return self.async_show_menu(step_id="user", menu_options=["har_import", "manual"])
+        return self.async_show_menu(
+            step_id="user", menu_options=["auto_login", "har_import", "manual"]
+        )
+
+    # ------------------------------------------------------------------
+    # 路径 0：自动登录（推荐）
+    # ------------------------------------------------------------------
+    async def async_step_auto_login(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
+        """输入手机号 → 发送短信验证码。"""
+        errors: Dict[str, str] = {}
+        if user_input is not None:
+            phone = (user_input.get("phone") or "").strip()
+            if not (phone.isdigit() and len(phone) == 11):
+                errors["phone"] = "invalid_phone"
+            else:
+                client = GtmcLoginClient()
+                try:
+                    res = await client.send_check_code(phone)
+                finally:
+                    await client.close()
+                if res.get("sent"):
+                    self._login = {"phone": phone}
+                    return await self.async_step_auto_login_code()
+                errors["base"] = "code_send_failed"
+                self._login = {"phone": phone, "send_err": res.get("err") or ""}
+        return self.async_show_form(
+            step_id="auto_login",
+            data_schema=vol.Schema({vol.Required("phone", default=(self._login.get("phone") or "")): str}),
+            errors=errors,
+            description_placeholders={
+                "send_err": self._login.get("send_err") or "",
+            },
+        )
+
+    async def async_step_auto_login_code(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
+        """输入短信验证码 → 换取 Token → 列出车辆。"""
+        errors: Dict[str, str] = {}
+        if user_input is not None:
+            code = (user_input.get("check_code") or "").strip()
+            phone = self._login.get("phone", "")
+            client = GtmcLoginClient()
+            try:
+                res = await client.login_with_code(phone, code)
+                if not res.get("ok"):
+                    errors["base"] = "code_invalid"
+                    self._login["login_err"] = res.get("err") or ""
+                else:
+                    jwt = res["jwt"]
+                    user_id = res.get("user_id") or ""
+                    uuid = res.get("uuid") or ""
+                    vins = await client.get_vehicles(phone, jwt, user_id, uuid)
+                    if not vins:
+                        errors["base"] = "no_vehicles"
+                        self._login.update(jwt=jwt, user_id=user_id, uuid=uuid, vins=[])
+                    elif len(vins) == 1:
+                        return await self._create_from_login(vins[0])
+                    else:
+                        self._login.update(jwt=jwt, user_id=user_id, uuid=uuid, vins=vins)
+                        return await self.async_step_auto_login_pick()
+            finally:
+                await client.close()
+        return self.async_show_form(
+            step_id="auto_login_code",
+            data_schema=vol.Schema({vol.Required("check_code"): str}),
+            errors=errors,
+            description_placeholders={
+                "login_err": self._login.get("login_err") or "",
+            },
+        )
+
+    async def async_step_auto_login_pick(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
+        """多车时选择要接入的 VIN。"""
+        errors: Dict[str, str] = {}
+        vins = self._login.get("vins") or []
+        if user_input is not None:
+            vin = (user_input.get("vin") or "").strip().upper()
+            if vin in vins:
+                return await self._create_from_login(vin)
+            errors["base"] = "no_vehicles"
+        return self.async_show_form(
+            step_id="auto_login_pick",
+            data_schema=vol.Schema({vol.Required("vin", default=vins[0]): vol.In(vins)}),
+            errors=errors,
+        )
+
+    async def _create_from_login(self, vin: str) -> FlowResult:
+        info = self._login
+        client = HarHttpClient(
+            phone=info["phone"], vin=vin, user_id=info.get("user_id") or "",
+            auth=AuthConfig(token=info["jwt"]),
+        )
+        try:
+            res = await client.get_realtime_condition()
+            err = self._check(res)
+            if err:
+                return self.async_show_form(
+                    step_id="auto_login_code",
+                    data_schema=vol.Schema({vol.Required("check_code"): str}),
+                    errors={"base": err},
+                )
+            await self.async_set_unique_id(vin)
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(
+                title=f"丰云行车辆 ({vin[-6:]})",
+                data={
+                    "phone": info["phone"],
+                    "vin": vin,
+                    "user_id": info.get("user_id") or "",
+                    "token": info["jwt"],
+                },
+            )
+        finally:
+            await client.close()
 
     # ------------------------------------------------------------------
     # 路径 1：HAR 导入
@@ -178,37 +293,86 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="manual", data_schema=_manual_schema(data), errors=errors)
 
     # ------------------------------------------------------------------
-    # Reauth：直接让用户贴新 token（保持原行为，最短路径）
+    # Reauth：优先自动登录（发码→输码），也可手动贴新 token
     # ------------------------------------------------------------------
     async def async_step_reauth(self, entry_data: Dict[str, Any]) -> FlowResult:
         self.entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
-        return await self.async_step_reauth_confirm()
+        self._login = {"phone": entry_data.get("phone", ""), "reauth": True}
+        return await self.async_step_reauth_send()
+
+    async def async_step_reauth_send(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
+        """reauth：确认手机号并发送验证码。"""
+        errors: Dict[str, str] = {}
+        phone = self._login.get("phone", "")
+        if user_input is not None:
+            phone = (user_input.get("phone") or phone).strip()
+            client = GtmcLoginClient()
+            try:
+                res = await client.send_check_code(phone)
+            finally:
+                await client.close()
+            if res.get("sent"):
+                self._login.update(phone=phone)
+                return await self.async_step_reauth_confirm()
+            errors["base"] = "code_send_failed"
+            self._login["send_err"] = res.get("err") or ""
+        return self.async_show_form(
+            step_id="reauth_send",
+            data_schema=vol.Schema({vol.Required("phone", default=phone): str}),
+            errors=errors,
+            description_placeholders={"send_err": self._login.get("send_err") or ""},
+        )
 
     async def async_step_reauth_confirm(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
         errors: Dict[str, str] = {}
         if user_input is not None:
-            token = user_input["token"].strip()
+            code = (user_input.get("check_code") or "").strip()
+            token = (user_input.get("token") or "").strip()
             phone = self.entry.data["phone"]
-            vin = self.entry.data["vin"]
-            user_id = self.entry.data["user_id"]
-
-            client = HarHttpClient(phone=phone, vin=vin, user_id=user_id, auth=AuthConfig(token=token))
-            try:
-                res = await client.get_realtime_condition()
-                err = self._check(res)
-                if err:
-                    errors["base"] = err
+            if code:
+                client = GtmcLoginClient()
+                try:
+                    res = await client.login_with_code(phone, code)
+                finally:
+                    await client.close()
+                if res.get("ok"):
+                    token = res["jwt"]
+                    user_id = res.get("user_id") or self.entry.data.get("user_id", "")
                 else:
-                    self.hass.config_entries.async_update_entry(
-                        self.entry, data={**self.entry.data, "token": token}
-                    )
-                    await self.hass.config_entries.async_reload(self.entry.entry_id)
-                    return self.async_abort(reason="reauth_successful")
-            except Exception as e:
-                _LOGGER.error("Failed reauth validation in GTMC: %s", e)
+                    errors["base"] = "code_invalid"
+                    return self._show_reauth_form(errors, login_err=res.get("err") or "")
+            if token:
+                vin = self.entry.data["vin"]
+                user_id = user_id if code else self.entry.data.get("user_id", "")
+                hc = HarHttpClient(phone=phone, vin=vin, user_id=user_id, auth=AuthConfig(token=token))
+                try:
+                    res = await hc.get_realtime_condition()
+                    err = self._check(res)
+                    if err:
+                        errors["base"] = err
+                    else:
+                        self.hass.config_entries.async_update_entry(
+                            self.entry,
+                            data={**self.entry.data, "token": token, "user_id": user_id},
+                        )
+                        await self.hass.config_entries.async_reload(self.entry.entry_id)
+                        return self.async_abort(reason="reauth_successful")
+                finally:
+                    await hc.close()
+            else:
                 errors["base"] = "cannot_connect"
-            finally:
-                await client.close()
+        return self._show_reauth_form(errors)
 
-        schema = vol.Schema({vol.Required("token"): str})
-        return self.async_show_form(step_id="reauth_confirm", data_schema=schema, errors=errors)
+    def _show_reauth_form(self, errors: Dict[str, str], login_err: str = "") -> FlowResult:
+        schema = vol.Schema(
+            {
+                vol.Optional("check_code"): str,
+                vol.Optional("token"): str,
+            }
+        )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"login_err": login_err},
+        )

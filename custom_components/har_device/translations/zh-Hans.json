@@ -1,24 +1,42 @@
 {
-  "title": "GTMC 车辆 (丰云行)",
+  "title": "GTMC Car (丰云行)",
   "config": {
     "step": {
       "user": {
         "title": "连接到丰云行",
-        "menu_options": {
-          "har_import": "导入抓包文件（推荐，自动填写）",
-          "manual": "手动输入凭据"
+        "description": "推荐使用自动登录：只需手机号和短信验证码即可完成配置"
+      },
+      "auto_login": {
+        "title": "自动登录",
+        "description": "输入丰云行账号手机号，系统将发送短信验证码。{send_err}",
+        "data": {
+          "phone": "手机号"
+        }
+      },
+      "auto_login_code": {
+        "title": "输入短信验证码",
+        "description": "验证码已发送到您的手机，请查收并输入（通常 10 分钟内有效）。{login_err}",
+        "data": {
+          "check_code": "短信验证码"
+        }
+      },
+      "auto_login_pick": {
+        "title": "选择车辆",
+        "description": "您的账号下有多辆车，请选择要接入的车辆",
+        "data": {
+          "vin": "车辆 (VIN)"
         }
       },
       "har_import": {
-        "title": "导入 HAR 抓包",
-        "description": "{howto}\n\n抓包工具推荐：iOS 用 Stream/Thor，Android 用 HttpCanary，电脑用 mitmproxy/Charles。",
+        "title": "HAR 导入",
+        "description": "手机抓包 → 打开丰云行 app 首页/车辆页 → 导出 HAR，粘贴到下方",
         "data": {
-          "har_text": "HAR 文件内容（粘贴 JSON）"
+          "har_text": "HAR 文件内容"
         }
       },
       "har_confirm": {
-        "title": "确认提取结果",
-        "description": "从 HAR 中匹配到 {matched} 条业务请求。\n\n自动提取遇到的问题：\n{parse_errors}",
+        "title": "确认凭据",
+        "description": "匹配到 {matched} 条请求；解析提示：{parse_errors}",
         "data": {
           "phone": "手机号",
           "vin": "车架号 (VIN)",
@@ -27,8 +45,8 @@
         }
       },
       "manual": {
-        "title": "手动输入凭据",
-        "description": "请输入手机 App (丰云行) 对应的账号信息与授权 Token",
+        "title": "手动填写",
+        "description": "请输入丰云行 App 对应的账号信息与授权 Token",
         "data": {
           "phone": "手机号",
           "vin": "车架号 (VIN)",
@@ -36,19 +54,30 @@
           "token": "授权令牌 (Authorization Token)"
         }
       },
+      "reauth_send": {
+        "title": "重新授权 - 发送验证码",
+        "description": "令牌已失效，将向该手机号发送短信验证码完成自动续期。{send_err}",
+        "data": {
+          "phone": "手机号"
+        }
+      },
       "reauth_confirm": {
         "title": "重新授权丰云行",
-        "description": "您的授权令牌 (Token) 已失效或过期，请输入新的 Token。",
+        "description": "输入短信验证码自动换取新令牌；或直接粘贴新 Token。{login_err}",
         "data": {
-          "token": "新的授权令牌"
+          "check_code": "短信验证码（自动换取新令牌）",
+          "token": "或手动粘贴新令牌"
         }
       }
     },
     "error": {
       "cannot_connect": "Token 验证失败，请确认参数是否正确",
-      "invalid_auth": "授权令牌已失效或被顶号，请在丰云行 App 重新登录后重新获取 Token",
-      "har_empty": "HAR 内容为空",
-      "har_parse_failed": "HAR 解析失败，请确认粘贴的是完整 JSON"
+      "invalid_auth": "授权令牌已失效或被顶号，请通过自动登录重新获取",
+      "invalid_phone": "请输入 11 位手机号",
+      "code_send_failed": "验证码发送失败（若频繁发送需等待约 1 小时）",
+      "code_invalid": "验证码错误或已过期，请重新输入",
+      "no_vehicles": "该账号下未找到绑定车辆",
+      "har_empty": "HAR 内容为空"
     },
     "abort": {
       "reauth_successful": "重新授权成功"
