@@ -1,14 +1,15 @@
 {
   "domain": "har_device",
   "name": "GTMC Car (丰云行)",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "documentation": "https://example.com/docs/har_device",
   "requirements": [
     "aiohttp>=3.9.5"
   ],
-  "codeowners": ["@gtmc"],
+  "codeowners": [
+    "@gtmc"
+  ],
   "iot_class": "cloud_polling",
   "config_flow": true,
   "min_ha_version": "2025.1.0"
 }
-

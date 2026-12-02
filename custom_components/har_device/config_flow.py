@@ -92,11 +92,32 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_auto_login_code(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
-        """输入短信验证码 → 换取 Token → 列出车辆。"""
+        """输入短信验证码 → 换取 Token → 列出车辆。
+
+        支持两个辅助操作（避免死路）：
+          * 返回修改手机号 (back=True)
+          * 重新发送验证码 (resend=True)
+        """
         errors: Dict[str, str] = {}
         if user_input is not None:
+            if user_input.get("back"):
+                return await self.async_step_auto_login()
+            if user_input.get("resend"):
+                phone = self._login.get("phone", "")
+                client = GtmcLoginClient()
+                try:
+                    res = await client.send_check_code(phone)
+                finally:
+                    await client.close()
+                if not res.get("sent"):
+                    errors["base"] = "code_send_failed"
+                    self._login["login_err"] = res.get("err") or ""
+                return self._show_code_form(errors)
             code = (user_input.get("check_code") or "").strip()
             phone = self._login.get("phone", "")
+            if not code:
+                errors["base"] = "code_empty"
+                return self._show_code_form(errors)
             client = GtmcLoginClient()
             try:
                 res = await client.login_with_code(phone, code)
@@ -118,11 +139,21 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         return await self.async_step_auto_login_pick()
             finally:
                 await client.close()
+        return self._show_code_form(errors)
+
+    def _show_code_form(self, errors: Dict[str, str]) -> FlowResult:
         return self.async_show_form(
             step_id="auto_login_code",
-            data_schema=vol.Schema({vol.Required("check_code"): str}),
+            data_schema=vol.Schema(
+                {
+                    vol.Required("check_code", default=""): str,
+                    vol.Optional("resend", default=False): bool,
+                    vol.Optional("back", default=False): bool,
+                }
+            ),
             errors=errors,
             description_placeholders={
+                "phone": self._login.get("phone", ""),
                 "login_err": self._login.get("login_err") or "",
             },
         )
@@ -152,11 +183,7 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             res = await client.get_realtime_condition()
             err = self._check(res)
             if err:
-                return self.async_show_form(
-                    step_id="auto_login_code",
-                    data_schema=vol.Schema({vol.Required("check_code"): str}),
-                    errors={"base": err},
-                )
+                return self._show_code_form({"base": err})
             await self.async_set_unique_id(vin)
             self._abort_if_unique_id_configured()
             return self.async_create_entry(
@@ -326,9 +353,21 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
         errors: Dict[str, str] = {}
         if user_input is not None:
+            if user_input.get("back"):
+                return await self.async_step_reauth_send()
+            if user_input.get("resend"):
+                phone = self._login.get("phone", self.entry.data.get("phone", ""))
+                client = GtmcLoginClient()
+                try:
+                    res = await client.send_check_code(phone)
+                finally:
+                    await client.close()
+                if not res.get("sent"):
+                    errors["base"] = "code_send_failed"
+                return self._show_reauth_form(errors, login_err=(res.get("err") or "") if not res.get("sent") else "")
             code = (user_input.get("check_code") or "").strip()
             token = (user_input.get("token") or "").strip()
-            phone = self.entry.data["phone"]
+            phone = self._login.get("phone", self.entry.data["phone"])
             if code:
                 client = GtmcLoginClient()
                 try:
@@ -360,14 +399,16 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 finally:
                     await hc.close()
             else:
-                errors["base"] = "cannot_connect"
+                errors["base"] = "code_empty"
         return self._show_reauth_form(errors)
 
     def _show_reauth_form(self, errors: Dict[str, str], login_err: str = "") -> FlowResult:
         schema = vol.Schema(
             {
-                vol.Optional("check_code"): str,
-                vol.Optional("token"): str,
+                vol.Optional("check_code", default=""): str,
+                vol.Optional("token", default=""): str,
+                vol.Optional("resend", default=False): bool,
+                vol.Optional("back", default=False): bool,
             }
         )
         return self.async_show_form(
