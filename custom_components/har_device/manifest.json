@@ -1,7 +1,7 @@
 {
   "domain": "har_device",
   "name": "GTMC Car (丰云行)",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "documentation": "https://example.com/docs/har_device",
   "requirements": [
     "aiohttp>=3.9.5"

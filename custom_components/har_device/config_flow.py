@@ -55,10 +55,17 @@ class HarDeviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     # ------------------------------------------------------------------
     # 入口：选择配置方式
+    # 标签直接写在代码里（dict 键为显示文本）——不依赖翻译文件渲染，
+    # 避免某些 HA 前端版本 menu_options 翻译不生效导致按钮空白。
     # ------------------------------------------------------------------
     async def async_step_user(self, user_input: Optional[Dict[str, Any]] = None) -> FlowResult:
         return self.async_show_menu(
-            step_id="user", menu_options=["auto_login", "har_import", "manual"]
+            step_id="user",
+            menu_options={
+                "📱 自动登录（推荐 · 只需手机号 + 短信验证码）": "auto_login",
+                "📄 HAR 抓包导入（旧方式 · 可选，一般不用）": "har_import",
+                "✍️ 手动填写 Token（旧方式 · 可选）": "manual",
+            },
         )
 
     # ------------------------------------------------------------------
